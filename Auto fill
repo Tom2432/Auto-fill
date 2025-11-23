@@ -1,0 +1,167 @@
+// ==UserScript==
+// @name         Universal Auto Fill & Auto Clicker
+// @match        https://*/*
+// @grant        none
+// @version      1.0
+// @description  Automatically fills forms and clicks elements based on configurable selectors.
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  /***************************************************************************
+   * ----------------------------- CONFIGURATION ----------------------------- *
+   ***************************************************************************/
+
+  // Toggle Auto-Fill
+  const enableAutoFill = true;
+
+  // Map of CSS selector -> value to set
+  const autoFillMap = {
+    '#username': 'myUsername',
+    '#password': 'myStrongPassword123',
+    // Add more: '.email-input': 'example@gmail.com'
+  };
+
+  // Toggle Auto-Click
+  const enableAutoClick = true;
+
+  // List of elements to auto-click
+  const autoClickSelectors = [
+    '.submit-btn',
+    '#loginButton'
+    // Add more selectors here
+  ];
+
+  // Delay between click attempts
+  const clickIntervalMs = 800;
+
+  // Max attempts per selector
+  const maxClickAttempts = 15;
+
+  /***************************************************************************
+   * ------------------------------- UTILITIES ------------------------------- *
+   ***************************************************************************/
+
+  const log = (msg) => {
+    console.log('[AutoScript]', msg);
+    updateBadge(msg);
+  };
+
+  // Wait for selector
+  const waitForElement = (selector, timeout = 10000) => {
+    return new Promise((resolve) => {
+      const start = Date.now();
+
+      const check = () => {
+        const el = document.querySelector(selector);
+        if (el) {
+          resolve(el);
+          return;
+        }
+        if (Date.now() - start >= timeout) {
+          resolve(null);
+          return;
+        }
+        requestAnimationFrame(check);
+      };
+
+      check();
+    });
+  };
+
+  /***************************************************************************
+   * --------------------------- FLOATING STATUS BADGE ----------------------- *
+   ***************************************************************************/
+
+  let badgeEl = null;
+
+  const createBadge = () => {
+    if (badgeEl) return;
+    badgeEl = document.createElement('div');
+    badgeEl.style.position = 'fixed';
+    badgeEl.style.bottom = '12px';
+    badgeEl.style.right = '12px';
+    badgeEl.style.zIndex = '999999';
+    badgeEl.style.padding = '6px 10px';
+    badgeEl.style.borderRadius = '8px';
+    badgeEl.style.background = 'rgba(0,0,0,0.7)';
+    badgeEl.style.color = '#fff';
+    badgeEl.style.fontSize = '12px';
+    badgeEl.style.fontFamily = 'monospace';
+    badgeEl.style.pointerEvents = 'none';
+    badgeEl.textContent = 'AutoScript Loaded';
+    document.body.appendChild(badgeEl);
+  };
+
+  const updateBadge = (msg) => {
+    if (!badgeEl) return;
+    badgeEl.textContent = msg;
+  };
+
+  /***************************************************************************
+   * ----------------------------- AUTO-FILL LOGIC --------------------------- *
+   ***************************************************************************/
+
+  const runAutoFill = async () => {
+    if (!enableAutoFill) return;
+
+    log('AutoFill: Starting...');
+    for (const selector in autoFillMap) {
+      const value = autoFillMap[selector];
+      const el = await waitForElement(selector, 5000);
+
+      if (el) {
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+        log(`AutoFilled: ${selector} = "${value}"`);
+      } else {
+        log(`AutoFill: Selector not found -> ${selector}`);
+      }
+    }
+    log('AutoFill: Done.');
+  };
+
+  /***************************************************************************
+   * ----------------------------- AUTO-CLICK LOGIC -------------------------- *
+   ***************************************************************************/
+
+  const runAutoClick = () => {
+    if (!enableAutoClick) return;
+
+    autoClickSelectors.forEach((selector) => {
+      let attempts = 0;
+
+      const intervalId = setInterval(() => {
+        attempts++;
+
+        const el = document.querySelector(selector);
+        if (el) {
+          el.click();
+          log(`AutoClicked: ${selector} (attempt ${attempts})`);
+        }
+
+        if (!el || attempts >= maxClickAttempts) {
+          clearInterval(intervalId);
+          log(`AutoClick stopped for: ${selector}`);
+        }
+      }, clickIntervalMs);
+    });
+  };
+
+  /***************************************************************************
+   * -------------------------------- INIT ---------------------------------- *
+   ***************************************************************************/
+
+  const init = () => {
+    createBadge();
+    log('Script Initialized');
+
+    // Delay to allow content to load
+    setTimeout(runAutoFill, 600);
+    setTimeout(runAutoClick, 1200);
+  };
+
+  init();
+})();
